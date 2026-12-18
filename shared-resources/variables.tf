@@ -33,3 +33,13 @@ variable "shared_browser_application_insights_daily_data_cap_in_gb" {
   description = "Daily ingestion cap for the browser Application Insights, limiting the cost of abuse of its public connection string"
   default     = 1
 }
+
+variable "storage_account_name" {
+  type        = string
+  description = "Shared storage account name, still created by the shared ARM template"
+}
+
+variable "storage_containers" {
+  type        = set(string)
+  description = "Blob containers in the shared storage account. Terraform owns these; removing one here is blocked by prevent_destroy"
+}

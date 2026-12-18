@@ -45,3 +45,23 @@ resource "azurerm_application_insights" "shared_browser" {
     prevent_destroy = true
   }
 }
+
+data "azurerm_client_config" "current" {}
+
+locals {
+  # Built rather than read through the azurerm_storage_account data source, which also reads the
+  # account's access keys into state and into the plan that CI uploads as an artifact.
+  storage_account_id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${var.resource_group_name}/providers/Microsoft.Storage/storageAccounts/${var.storage_account_name}"
+}
+
+resource "azurerm_storage_container" "shared" {
+  for_each = var.storage_containers
+
+  name                  = each.value
+  storage_account_id    = local.storage_account_id
+  container_access_type = "private"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
