@@ -50,6 +50,18 @@ jobs:
           name: tfplan-${{ inputs.component }}-${{ inputs.environment }}
           path: plans
 
+      # Encrypted by plan.yml with the same environment's TFPLAN_PASSPHRASE.
+      - name: Decrypt Plan
+        env:
+          TFPLAN_PASSPHRASE: ${{ secrets.TFPLAN_PASSPHRASE }}
+        run: |
+          if [ -z "$TFPLAN_PASSPHRASE" ]; then
+            echo "::error::TFPLAN_PASSPHRASE is not set for the $ENVIRONMENT environment."
+            exit 1
+          fi
+          printf '%s' "$TFPLAN_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt --output plans/tfplan plans/tfplan.gpg
+
       # A saved plan is refused if the environment's state has changed since it
       # was made, so a stale plan fails here rather than applying.
       - name: Terraform Apply
