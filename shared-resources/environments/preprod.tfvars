@@ -10,15 +10,14 @@ shared_browser_application_insights_name = "s268t05appi-sa-shared-browser"
 
 storage_account_name = "s268t05stsashared"
 
-# azure-webjobs-hosts and azure-webjobs-secrets are left out: the Functions host creates and owns them.
+# Left out: azure-webjobs-hosts and azure-webjobs-secrets, which the Functions host creates and owns, and
+# schoolaccount-guidance-content and schoolaccount-web-data-protection, which SchoolAccount-Web-Infra manages.
 storage_containers = [
   "databasearchivedfeconnectclosure",
   "s268t05app-sa-connect-weblogs",
   "s268t05app-sa-dashboard-weblogs",
   "s268t05app-sa-frontend-weblogs",
   "s268t05app-sa-reportingds-weblogs",
-  "schoolaccount-guidance-content",
-  "schoolaccount-web-data-protection",
 ]
 
 tags = {
