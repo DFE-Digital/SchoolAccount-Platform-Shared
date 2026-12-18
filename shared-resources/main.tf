@@ -45,3 +45,20 @@ resource "azurerm_application_insights" "shared_browser" {
     prevent_destroy = true
   }
 }
+
+data "azurerm_storage_account" "shared" {
+  name                = var.storage_account_name
+  resource_group_name = var.resource_group_name
+}
+
+resource "azurerm_storage_container" "shared" {
+  for_each = var.storage_containers
+
+  name                  = each.value
+  storage_account_id    = data.azurerm_storage_account.shared.id
+  container_access_type = "private"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
