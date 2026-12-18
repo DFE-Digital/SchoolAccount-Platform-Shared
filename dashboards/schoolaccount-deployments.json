@@ -1,0 +1,197 @@
+{
+  "title": "SchoolAccount deployments",
+  "description": "Live version of each container app in each environment, read from Azure Resource Graph.",
+  "tags": [
+    "schoolaccount",
+    "deployments"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 0,
+  "refresh": "5m",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "title": "SchoolAccount-Web deploys on GitHub",
+      "type": "link",
+      "url": "https://github.com/DFE-Digital/SchoolAccount-Web/actions/workflows/deploy.yml",
+      "targetBlank": true,
+      "icon": "external link"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "grafana-azure-monitor-datasource",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Live versions",
+      "description": "The image tag each container app is running. Click a version to see the deploy runs for it on GitHub, or, in preprod and prod, to compare it with the version in the previous environment. Versions starting sha- were deployed from main by the build pipeline and link to their commit.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "${datasource}"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "528c79a3-9423-4a8a-8b24-adb22c357fdb",
+            "f493beb7-4438-4088-83cc-91ea64a5202e",
+            "ca7772e2-a1fa-4933-8218-365762b3fe92"
+          ],
+          "azureResourceGraph": {
+            "resultFormat": "table",
+            "query": "resources\n| where type =~ \"microsoft.app/containerapps\"\n| where subscriptionId in (\n    \"528c79a3-9423-4a8a-8b24-adb22c357fdb\",\n    \"f493beb7-4438-4088-83cc-91ea64a5202e\",\n    \"ca7772e2-a1fa-4933-8218-365762b3fe92\")\n| extend Environment = case(\n    subscriptionId == \"528c79a3-9423-4a8a-8b24-adb22c357fdb\", \"dev\",\n    subscriptionId == \"f493beb7-4438-4088-83cc-91ea64a5202e\", \"preprod\",\n    subscriptionId == \"ca7772e2-a1fa-4933-8218-365762b3fe92\", \"prod\",\n    \"other\")\n| mv-expand container = properties.template.containers\n| extend Image = tostring(container.image)\n| extend Component = tostring(split(tostring(split(Image, \":\")[0]), \"/\")[-1]),\n         Version = tostring(split(Image, \":\")[1])\n| extend Repository = strcat(\"https://github.com/DFE-Digital/\", Component)\n// The git ref for a version: the tag itself, or the commit for sha- versions.\n| extend Ref = iff(Version startswith \"sha-\", substring(Version, 4), Version)\n| extend Link = iff(Version startswith \"sha-\",\n    strcat(Repository, \"/commit/\", Ref),\n    strcat(Repository, \"/actions/workflows/deploy.yml?query=branch:\", Version))\n| summarize Versions = make_bag(pack(Environment, Version)),\n            Links = make_bag(pack(Environment, Link)),\n            Refs = make_bag(pack(Environment, Ref)) by Component, Repository\n| extend DevRef = tostring(Refs.dev),\n         PreprodRef = tostring(Refs.preprod),\n         ProdRef = tostring(Refs.prod)\n| project Component,\n          dev = tostring(Versions.dev),\n          preprod = tostring(Versions.preprod),\n          prod = tostring(Versions.prod),\n          dev_link = tostring(Links.dev),\n          preprod_link = tostring(Links.preprod),\n          prod_link = tostring(Links.prod),\n          // What the previous environment has that this one doesn't yet. Falls back to the\n          // repository's compare page when either environment has nothing deployed.\n          preprod_compare = iff(isnotempty(DevRef) and isnotempty(PreprodRef),\n              strcat(Repository, \"/compare/\", PreprodRef, \"...\", DevRef),\n              strcat(Repository, \"/compare\")),\n          prod_compare = iff(isnotempty(PreprodRef) and isnotempty(ProdRef),\n              strcat(Repository, \"/compare/\", ProdRef, \"...\", PreprodRef),\n              strcat(Repository, \"/compare\"))\n| order by Component asc"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Component"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 240
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(dev|preprod|prod)$"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "–"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dev"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Deploy runs for ${__value.text}",
+                    "url": "${__data.fields.dev_link}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "preprod"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Deploy runs for ${__value.text}",
+                    "url": "${__data.fields.preprod_link}",
+                    "targetBlank": true
+                  },
+                  {
+                    "title": "Compare with dev (changes not yet in preprod)",
+                    "url": "${__data.fields.preprod_compare}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "prod"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Deploy runs for ${__value.text}",
+                    "url": "${__data.fields.prod_link}",
+                    "targetBlank": true
+                  },
+                  {
+                    "title": "Compare with preprod (changes not yet in prod)",
+                    "url": "${__data.fields.prod_compare}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*_(link|compare)"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md",
+        "footer": {
+          "show": false
+        }
+      }
+    }
+  ]
+}
